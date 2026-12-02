@@ -1,10 +1,13 @@
 package com.veracode.verademo.commands;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Objects;
 
 import org.apache.log4j.LogManager;
 import org.apache.log4j.Logger;
@@ -34,18 +37,41 @@ public class ListenCommand implements BlabberCommand {
 			action.setString(2, username);
 			action.execute();
 
-			sqlQuery = "SELECT blab_name FROM users WHERE username = '" + blabberUsername + "'";
-			Statement sqlStatement = connect.createStatement();
-			logger.info(sqlQuery);
-			ResultSet result = sqlStatement.executeQuery(sqlQuery);
-			result.next();
+			// Use parameterized query to prevent SQL injection
+			sqlQuery = "SELECT blab_name FROM users WHERE username = ?";
+			// Use try-with-resources to ensure proper resource cleanup
+			try (PreparedStatement selectStmt = connect.prepareStatement(sqlQuery)) {
+				selectStmt.setString(1, blabberUsername);
+				// Sanitize user input for logging to prevent log injection
+				try {
+					String safeBlabberUsername = URLEncoder.encode(Objects.toString(blabberUsername, ""), "UTF-8");
+					logger.info("SELECT blab_name FROM users WHERE username = " + safeBlabberUsername);
+				} catch (UnsupportedEncodingException e) {
+					logger.info("SELECT blab_name FROM users WHERE username = [encoded]");
+				}
+				try (ResultSet result = selectStmt.executeQuery()) {
+					result.next();
 
-			/* START EXAMPLE VULNERABILITY */
-			String event = username + " started listening to " + blabberUsername + " (" + result.getString(1) + ")";
-			sqlQuery = "INSERT INTO users_history (blabber, event) VALUES (\"" + username + "\", \"" + event + "\")";
-			logger.info(sqlQuery);
-			sqlStatement.execute(sqlQuery);
-			/* END EXAMPLE VULNERABILITY */
+					/* START EXAMPLE VULNERABILITY - NOW FIXED */
+					String event = username + " started listening to " + blabberUsername + " (" + result.getString(1) + ")";
+					// Use parameterized query to prevent SQL injection
+					String insertQuery = "INSERT INTO users_history (blabber, event) VALUES (?, ?)";
+					try (PreparedStatement insertStmt = connect.prepareStatement(insertQuery)) {
+						insertStmt.setString(1, username);
+						insertStmt.setString(2, event);
+						// Sanitize user input for logging to prevent log injection
+						try {
+							String safeUsername = URLEncoder.encode(Objects.toString(username, ""), "UTF-8");
+							String safeEvent = URLEncoder.encode(Objects.toString(event, ""), "UTF-8");
+							logger.info("INSERT INTO users_history (blabber, event) VALUES (" + safeUsername + ", " + safeEvent + ")");
+						} catch (UnsupportedEncodingException e) {
+							logger.info("INSERT INTO users_history (blabber, event) VALUES ([encoded], [encoded])");
+						}
+						insertStmt.execute();
+					}
+					/* END EXAMPLE VULNERABILITY - NOW FIXED */
+				}
+			}
 		} catch (SQLException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
