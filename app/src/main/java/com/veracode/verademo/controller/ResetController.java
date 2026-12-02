@@ -4,13 +4,16 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
-import java.util.Random;
+import java.util.Objects;
 
 import javax.servlet.ServletContext;
 
@@ -87,7 +90,7 @@ public class ResetController {
 		PreparedStatement commentsStatement = null;
 		java.util.Date now = new java.util.Date();
 
-		Random rand = new Random();
+		SecureRandom rand = new SecureRandom();
 
 		// Drop existing tables and recreate from schema file
 		recreateDatabaseSchema();
@@ -97,7 +100,11 @@ public class ResetController {
 			// Get the Database Connection
 			Class.forName("com.mysql.jdbc.Driver");
 			connect = DriverManager.getConnection(Constants.create().getJdbcConnectionString());
-			logger.info(connect);
+			try {
+				logger.info(URLEncoder.encode(Objects.toString(connect, ""), "UTF-8"));
+			} catch (UnsupportedEncodingException e) {
+				logger.info("");
+			}
 			connect.setAutoCommit(false);
 
 			// Add the users
@@ -128,7 +135,13 @@ public class ResetController {
 						String blabber = users[i].getUserName();
 						String listener = users[j].getUserName();
 
-						logger.info("Adding " + listener + " as a listener of " + blabber);
+						try {
+							String safeListener = URLEncoder.encode(Objects.toString(listener, ""), "UTF-8");
+							String safeBlabber = URLEncoder.encode(Objects.toString(blabber, ""), "UTF-8");
+							logger.info("Adding " + safeListener + " as a listener of " + safeBlabber);
+						} catch (UnsupportedEncodingException e) {
+							logger.info("Adding listener");
+						}
 
 						listenersStatement.setString(1, blabber);
 						listenersStatement.setString(2, listener);
@@ -155,7 +168,12 @@ public class ResetController {
 				long vary = rand.nextInt(30 * 24 * 3600);
 
 				String username = users[randomUserOffset].getUserName();
-				logger.info("Adding a blab for " + username);
+				try {
+					String safeUsername = URLEncoder.encode(Objects.toString(username, ""), "UTF-8");
+					logger.info("Adding a blab for " + safeUsername);
+				} catch (UnsupportedEncodingException e) {
+					logger.info("Adding a blab");
+				}
 
 				blabsStatement.setString(1, username);
 				blabsStatement.setString(2, blabContent);
@@ -189,7 +207,13 @@ public class ResetController {
 					// get the number or seconds until some time in the last 30 days.
 					long vary = rand.nextInt(30 * 24 * 3600);
 
-					logger.info("Adding a comment from " + username + " on blab ID " + String.valueOf(i));
+					try {
+						String safeUsername = URLEncoder.encode(Objects.toString(username, ""), "UTF-8");
+						String safeBlabId = URLEncoder.encode(String.valueOf(i), "UTF-8");
+						logger.info("Adding a comment from " + safeUsername + " on blab ID " + safeBlabId);
+					} catch (UnsupportedEncodingException e) {
+						logger.info("Adding a comment");
+					}
 					commentsStatement.setInt(1, i);
 					commentsStatement.setString(2, username);
 					commentsStatement.setString(3, comment);
